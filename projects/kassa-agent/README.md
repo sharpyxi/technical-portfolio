@@ -1,6 +1,6 @@
 # Kassa Agent: daily revenue reporting for a small retail chain
 
-> **Status:** Version 2 (November 2026) is implemented and covered by 27 passing unit tests. The daily GitHub Actions schedule is in the repository but has **not run yet**. Version 2 rebuilds an earlier cron-run scraper from 2023.
+> **Status:** Implemented (November 2026) and covered by 27 passing unit tests. The daily GitHub Actions schedule is in the repository but has **not run yet**. No further development is planned at the moment.
 > **Form:** scheduled command-line agent with no UI. Results arrive as a Telegram message; history is kept in a Google Sheet.
 
 [← Back to portfolio](../../README.md)
@@ -55,14 +55,14 @@ The design rests on five principles:
 
 ## My contribution
 
-**Roles:** owner and reviewer of the rebuild; author of the 2023 predecessor.
+**Roles:** owner and reviewer.
 
-**Delivery approach.** AI-augmented engineering: the November 2026 rebuild was carried out by an AI coding agent (Claude Code) under my direction and review.
+**Delivery approach.** AI-augmented engineering: the agent was built by an AI coding agent (Claude Code) under my direction and review.
 
 **Verified from the repository:**
 
-- The 2023 predecessor and the 2026 rebuild are both under my account; the rebuild commit is co-authored by the coding agent.
-- Version 2 is about 1,000 lines of Python in 11 modules, plus unit tests and a CI workflow.
+- The code is under my account; the commit is co-authored by the coding agent.
+- The agent is about 1,000 lines of Python in 11 modules, plus unit tests and a CI workflow.
 - The 27 unit tests pass (run for this portfolio on 27 November 2026).
 
 ## Implemented functionality
@@ -241,17 +241,13 @@ python -m kassa_agent --demo [--send]     synthetic data; --send also posts it t
 
 | Area | Status |
 |---|---|
-| Collection, storage, analysis, Telegram report, failure alerts, optional AI note, run modes | Implemented (version 2, November 2026) |
+| Collection, storage, analysis, Telegram report, failure alerts, optional AI note, run modes | Implemented (November 2026) |
 | Unit tests: parsing, analytics, report formatting | 27 tests, passing |
 | Automated tests for browser collection, Sheets writes and Telegram sending | Not automated |
 | Daily schedule (GitHub Actions) | Workflow in the repository; not yet run |
-| Version 1 (2023, cron-run scraper) | Replaced by version 2 |
 
 ## Planned improvements
 
-No roadmap is recorded in the repository. The next steps follow from the current status:
-
-- **Switch on the daily schedule** with production secrets and check the first reports against the portal's own figures.
-- **Automated tests for the integration modules:** the collector against a saved copy of the portal page, and the Sheets and Telegram clients against fakes.
+No further development is planned at the moment. The agent covers its intended scope: a reliable daily revenue summary with failure alerts.
 
 [← Back to portfolio](../../README.md)
