@@ -11,7 +11,7 @@ This repository documents five projects in technical case studies, with screensh
 | Project | What it is | Status | Main technologies |
 |---|---|---|---|
 | [**TenderPilot**](projects/tenderpilot/README.md) | Public procurement intelligence: tender discovery, matching to company profiles, AI document analysis and evidence-based bid/no-bid support. Winner of the public procurement challenge at a 48-hour AI hackathon (team MAVengers, November 2026), now being developed towards a marketable product. | Working prototype, deployed to test | Python, FastAPI, Next.js, PostgreSQL + pgvector, Gemini, Docker, GitHub Actions |
-| [**P2 Grant Application Automation**](projects/grant-automation/README.md) | Task-driven, human-approved preparation of grant applications on a self-hosted n8n platform | Platform implemented (M0); business workflows specified | n8n, PostgreSQL, Docker, Python tooling, GitHub Actions |
+| [**P2 Grant Application Automation**](projects/grant-automation/README.md) | Task-driven, human-approved preparation of grant applications on a self-hosted n8n platform, with a Google Sheets task board | M0–M2 implemented and tested against fake services; AI drafting (M3) in development | n8n, PostgreSQL, Google Sheets/Docs/Drive, Docker, Python tooling, GitHub Actions |
 | [**Lead Agent**](projects/lead-agent/README.md) | Company-agnostic opportunity discovery for business development and marketing: lead search, entity resolution, ICP assessment with evidence, cost budgets | V1 complete and deployed; further agents planned | TypeScript, NestJS, PostgreSQL, Drizzle, Apify, LLM APIs, Google Sheets API |
 | [**Kassa Agent**](projects/kassa-agent/README.md) | Daily revenue agent for a small retail chain: collects yesterday's revenue per shop from the POS reporting portal, keeps the history in Google Sheets, compares each shop with its own baseline and reports on Telegram | Implemented and unit-tested; daily schedule prepared | Python, Selenium, Google Sheets API, Telegram Bot API, Claude, GitHub Actions |
 | [**OpenGrants**](projects/opengrants/README.md) | Product concept for digitalising grant acquisition, from call discovery to application preparation | Concept and engineering plan; P2 funding application not approved | Product design, business planning; proposed Angular + Django |
@@ -24,9 +24,9 @@ The application keeps three questions apart: *is the tender relevant* (score), *
 
 ### P2 Grant Application Automation
 
-<a href="projects/grant-automation/README.md"><img src="projects/grant-automation/assets/03-p2-starter-execution.png" alt="n8n execution of the synthetic P2 starter workflow" width="720"></a>
+<a href="projects/grant-automation/README.md"><img src="projects/grant-automation/assets/05-action-core-execution.png" alt="n8n execution of the P2 task action core handling a brief extraction" width="720"></a>
 
-A private, hardened n8n runtime with CI that imports and runs every workflow on a throwaway instance and keeps credentials, instance identifiers and private data out of the workflow repository. On top of it sits a P2-specific design: a task-driven process with evidence-first prompts, deterministic finance checks and human approval gates. → [Case study](projects/grant-automation/README.md)
+A private, hardened n8n runtime with CI that imports and runs every workflow on a throwaway instance, with Google and Telegram replaced by a fake service. On top of it runs the P2 process: people request actions on a Google Sheets task board, and a dispatcher handles each request exactly once, with the rules in the project's own database. A project brief becomes candidate facts that only people confirm, contradictions open question tasks instead of overwriting, evidence is verified by a named person, and a daily digest summarises open work. → [Case study](projects/grant-automation/README.md)
 
 ### Lead Agent
 
@@ -87,7 +87,7 @@ The guardrails are written into each repository: agent instructions, decision re
 | **AI-augmented software delivery** | Directing AI coding agents through specifications, milestone plans, reviews and approval gates (all projects; see [How I work](#how-i-work)) |
 | **Software development** | Multi-tenant web application (FastAPI, Next.js); modular NestJS backend with architecture tests; 180+ and 250+ automated tests respectively; scheduled Python agent with unit-tested pure analytics |
 | **AI, LLM and retrieval** | Embedding-based ranking, cited document digests, structured outputs, provider-agnostic AI layer, deterministic verdicts on top of LLM checks, LLM commentary restricted to precomputed figures, prompt-injection containment, AI cost ledgers and budget guards |
-| **Agentic and workflow systems** | Task-driven orchestration with idempotency and human gates (n8n); bounded AI assistance inside deterministic pipelines (Lead Agent, Kassa Agent) |
+| **Agentic and workflow systems** | Task-driven orchestration with exactly-once request handling, rules in SQL and human gates (n8n); bounded AI assistance inside deterministic pipelines (Lead Agent, Kassa Agent) |
 | **Process automation and integrations** | Public procurement portal, business register lookups, data providers (Apify), POS reporting portal via browser automation, Google Sheets, Telegram bots, transactional email, n8n |
 | **Data engineering** | Immutable source records vs effective state, versioning and change events, entity resolution, idempotent appends with gap filling, document extraction (PDF, DOCX, XLSX, ESPD XML), safe archive handling |
 | **Cloud infrastructure and DevOps** | Docker Compose deployments on a shared Linux server, CI/CD to a container registry with migration and health gates, shared PostgreSQL and object storage, loopback-only services behind SSH tunnels or a reverse proxy |
@@ -111,7 +111,7 @@ The guardrails are written into each repository: agent instructions, decision re
 | Project | Implemented | Specified or planned |
 |---|---|---|
 | TenderPilot | Ingest, documents, profiles, matching, AI digest and screening, on-request eligibility analysis, notifications, admin, CI/CD, test deployment | Claude adapter, batch processing, evaluation set, row-level security, OCR, off-site backups |
-| P2 Grant Automation | Hardened n8n platform, CI with import-and-run tests, publication guardrails, synthetic starter workflow | Task control surface, Google Docs/Drive, project database, AI operations, approvals |
+| P2 Grant Automation | Hardened n8n platform, CI with import-and-run tests, publication guardrails; Google Sheets task board, exactly-once dispatcher, brief intake, fact and evidence registers, daily digest (tested against fakes) | AI section drafting (M3, in development), section review, cross-checks, approval and export, first run against real Google |
 | Lead Agent | Opportunity Discovery V1 (WP0–WP12) with AI assistance, in production | Search continuation, scheduler, outreach agents |
 | Kassa Agent | Portal collection, Sheets history with gap filling, baseline analytics, Telegram report and failure alerts, optional AI note, dry-run and demo modes, scheduled workflow | No further development planned at the moment |
 | OpenGrants | 2025 landing page and mockup; 2026 planning package and contract proposal | All application functionality (M0–M8) |
