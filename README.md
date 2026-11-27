@@ -4,7 +4,7 @@ I am a grant and business consultant who also designs, builds and runs software.
 
 The value of this combination is that I can take a domain problem from the business side, such as procurement eligibility rules, grant scoring rubrics or B2B lead qualification, and turn it into a data model, deterministic rules, bounded AI steps and a deployed system. No hand-off between a business analyst and a separate engineering team is needed along the way.
 
-This repository documents four projects in technical case studies, with screenshots from the running applications and architecture diagrams. The source repositories are private.
+This repository documents five projects in technical case studies, with screenshots from the running applications and architecture diagrams. The source repositories are private.
 
 ## Selected projects
 
@@ -13,6 +13,7 @@ This repository documents four projects in technical case studies, with screensh
 | [**TenderPilot**](projects/tenderpilot/README.md) | Public procurement intelligence: tender discovery, matching to company profiles, AI document analysis and evidence-based bid/no-bid support. Winner of the public procurement challenge at a 48-hour AI hackathon (team MAVengers, November 2026), now being developed towards a marketable product. | Working prototype, deployed to test | Python, FastAPI, Next.js, PostgreSQL + pgvector, Gemini, Docker, GitHub Actions |
 | [**P2 Grant Application Automation**](projects/grant-automation/README.md) | Task-driven, human-approved preparation of grant applications on a self-hosted n8n platform | Platform implemented (M0); business workflows specified | n8n, PostgreSQL, Docker, Python tooling, GitHub Actions |
 | [**Lead Agent**](projects/lead-agent/README.md) | Company-agnostic opportunity discovery for business development and marketing: lead search, entity resolution, ICP assessment with evidence, cost budgets | V1 complete and deployed; further agents planned | TypeScript, NestJS, PostgreSQL, Drizzle, Apify, LLM APIs, Google Sheets API |
+| [**Kassa Agent**](projects/kassa-agent/README.md) | Daily revenue agent for a small retail chain: collects yesterday's revenue per shop from the POS reporting portal, keeps the history in Google Sheets, compares each shop with its own baseline and reports on Telegram | Version 2 implemented and unit-tested; daily schedule prepared | Python, Selenium, Google Sheets API, Telegram Bot API, Claude, GitHub Actions |
 | [**OpenGrants**](projects/opengrants/README.md) | Product concept for digitalising grant acquisition, from call discovery to application preparation | Concept and engineering plan; P2 funding application not approved | Product design, business planning; proposed Angular + Django |
 
 ### TenderPilot
@@ -31,6 +32,10 @@ A private, hardened n8n runtime with CI that imports and runs every workflow on 
 
 A modular backend that discovers companies and buying signals, resolves them into deduplicated entities with provenance and assesses them per business with immutable evidence. Every paid data or AI call passes a budget check first. AI can only raise a score and route the company to a person; it never qualifies a lead by itself. There is no UI; see the architecture and data-flow diagrams. → [Case study](projects/lead-agent/README.md)
 
+### Kassa Agent
+
+A scheduled agent that replaces a daily portal login with a Telegram summary. Every shop is compared with its own normal (the same weekday in previous weeks, the trailing open-day average, month to date), and missing or zero-revenue days are flagged instead of dropped. Re-runs are idempotent and fill in missed days. All figures are computed in code; an optional Claude note only interprets them and cannot change a number. → [Case study](projects/kassa-agent/README.md)
+
 ### OpenGrants
 
 <a href="projects/opengrants/README.md"><img src="projects/opengrants/assets/01-landing-page-2025.png" alt="OpenGrants 2025 concept landing page" width="720"></a>
@@ -44,6 +49,7 @@ flowchart LR
     consult["Grant and business<br/>consulting practice"] --> og["OpenGrants concept<br/>(2025)"]
     consult --> p2["P2 Grant Application<br/>Automation (n8n)"]
     consult --> bdo["Lead Agent<br/>(business development<br/>and marketing)"]
+    retail["Small retail chain<br/>daily operations"] --> ka["Kassa Agent<br/>(daily revenue reporting)"]
     hack["AI hackathon<br/>public procurement challenge"] --> tp["TenderPilot<br/>(procurement, 2026)"]
     og --> og3["OpenGrants v3 plan<br/>(2026)"]
     tp -->|"proven patterns:<br/>ingest, cited digest,<br/>relevance vs eligibility,<br/>cost guards"| og3
@@ -79,11 +85,11 @@ The guardrails are written into each repository: agent instructions, decision re
 | **Business analysis and product design** | Relevance, eligibility and decision kept as separate concepts; provenance model; quota and fair-use rules ([TenderPilot](projects/tenderpilot/README.md)); feature catalogue, risk register, pilot metrics ([OpenGrants](projects/opengrants/README.md)) |
 | **Project management** | Milestone plans with acceptance criteria and measured outcomes, one reviewed pull request per milestone, risk and decision logs (all projects) |
 | **AI-augmented software delivery** | Directing AI coding agents through specifications, milestone plans, reviews and approval gates (all projects; see [How I work](#how-i-work)) |
-| **Software development** | Multi-tenant web application (FastAPI, Next.js); modular NestJS backend with architecture tests; 180+ and 250+ automated tests respectively |
-| **AI, LLM and retrieval** | Embedding-based ranking, cited document digests, structured outputs, provider-agnostic AI layer, deterministic verdicts on top of LLM checks, prompt-injection containment, AI cost ledgers and budget guards |
-| **Agentic and workflow systems** | Task-driven orchestration with idempotency and human gates (n8n); bounded AI assistance inside deterministic pipelines (Lead Agent) |
-| **Process automation and integrations** | Public procurement portal, business register lookups, data providers (Apify), Google Sheets, transactional email, n8n |
-| **Data engineering** | Immutable source records vs effective state, versioning and change events, entity resolution, document extraction (PDF, DOCX, XLSX, ESPD XML), safe archive handling |
+| **Software development** | Multi-tenant web application (FastAPI, Next.js); modular NestJS backend with architecture tests; 180+ and 250+ automated tests respectively; scheduled Python agent with unit-tested pure analytics |
+| **AI, LLM and retrieval** | Embedding-based ranking, cited document digests, structured outputs, provider-agnostic AI layer, deterministic verdicts on top of LLM checks, LLM commentary restricted to precomputed figures, prompt-injection containment, AI cost ledgers and budget guards |
+| **Agentic and workflow systems** | Task-driven orchestration with idempotency and human gates (n8n); bounded AI assistance inside deterministic pipelines (Lead Agent, Kassa Agent) |
+| **Process automation and integrations** | Public procurement portal, business register lookups, data providers (Apify), POS reporting portal via browser automation, Google Sheets, Telegram bots, transactional email, n8n |
+| **Data engineering** | Immutable source records vs effective state, versioning and change events, entity resolution, idempotent appends with gap filling, document extraction (PDF, DOCX, XLSX, ESPD XML), safe archive handling |
 | **Cloud infrastructure and DevOps** | Docker Compose deployments on a shared Linux server, CI/CD to a container registry with migration and health gates, shared PostgreSQL and object storage, loopback-only services behind SSH tunnels or a reverse proxy |
 
 ## Technology overview
@@ -94,10 +100,10 @@ The guardrails are written into each repository: agent instructions, decision re
 | Backend | FastAPI, SQLAlchemy, Alembic, Pydantic; NestJS, Drizzle ORM, Zod |
 | Frontend | Next.js, React |
 | Data | PostgreSQL 17, pgvector, PostgreSQL-backed job queues, S3-compatible object storage |
-| AI | Google Gemini (generation and embeddings); OpenAI and Anthropic adapters; structured outputs |
-| Automation | n8n (self-hosted), Apify |
-| Integrations | National procurement portal API, business register lookups, Google Sheets API, transactional email API |
-| DevOps | Docker, Docker Compose, GitHub Actions, container registry, Caddy, SSH-based deploys |
+| AI | Google Gemini (generation and embeddings); OpenAI and Anthropic adapters; Anthropic Claude for report commentary; structured outputs |
+| Automation | n8n (self-hosted), Apify, Selenium |
+| Integrations | National procurement portal API, business register lookups, Google Sheets API, Telegram Bot API, transactional email API |
+| DevOps | Docker, Docker Compose, GitHub Actions (CI/CD and scheduled jobs), container registry, Caddy, SSH-based deploys |
 | Quality | pytest, Jest, ruff, ESLint, TypeScript type checks, architecture tests, CI migration checks |
 
 ## Implementation status at a glance
@@ -107,12 +113,13 @@ The guardrails are written into each repository: agent instructions, decision re
 | TenderPilot | Ingest, documents, profiles, matching, AI digest and screening, on-request eligibility analysis, notifications, admin, CI/CD, test deployment | Claude adapter, batch processing, evaluation set, row-level security, OCR, off-site backups |
 | P2 Grant Automation | Hardened n8n platform, CI with import-and-run tests, publication guardrails, synthetic starter workflow | Task control surface, Google Docs/Drive, project database, AI operations, approvals |
 | Lead Agent | Opportunity Discovery V1 (WP0–WP12) with AI assistance, in production | Search continuation, scheduler, outreach agents |
+| Kassa Agent | Portal collection, Sheets history with gap filling, baseline analytics, Telegram report and failure alerts, optional AI note, dry-run and demo modes, scheduled workflow | Activating the daily schedule; automated tests for the integration modules |
 | OpenGrants | 2025 landing page and mockup; 2026 planning package and contract proposal | All application functionality (M0–M8) |
 
 ## About this repository
 
 - **Documentation only.** No source code from the private repositories is included.
-- **Screenshots** were captured from locally running instances of the applications with Playwright at a desktop width of 1440 px. They show fictional companies and users, synthetic workflow data, and public procurement notices. Nothing in them is generated or reconstructed. Concept artefacts are labelled as such.
+- **Screenshots** were captured from locally running instances of the applications with Playwright at a desktop width of 1440 px. They show fictional companies and users, synthetic workflow data, and public procurement notices. Nothing in them is generated or reconstructed. Concept artefacts are labelled as such. The Kassa Agent example is the text output of its demo mode with synthetic data.
 - **Diagrams** are written in Mermaid and rendered by GitHub. Diagrams of planned functionality are labelled as planned.
 - **Numbers** (test counts, costs, volumes) come from the repositories and their recorded measurements at the time of writing (November 2026).
 
