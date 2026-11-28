@@ -1,6 +1,7 @@
 # P2 Grant Application Automation (n8n)
 
-> **Status:** in progress. Milestones M0–M3 are implemented and merged (27 November 2026): the platform, a Google Sheets task board with an exactly-once dispatcher, brief intake, fact and evidence registers, a daily digest, and AI section drafting under spending caps. They are tested end to end against fake Google, Telegram and Gemini services and have **not yet run against the real services**. AI is **off by default**; no real AI call has been made, and only training data is used. Review, cross-checks, approval and export are **planned**.
+> **Status:** in progress. Milestones M0–M4 are implemented and merged (27–28 November 2026): the platform, a Google Sheets task board with an exactly-once dispatcher, brief intake, fact and evidence registers, a daily digest, AI section drafting under spending caps, and section review with approvals bound to the reviewed text. They are tested end to end against fake Google, Telegram and Gemini services and have **not yet run against the real services**. AI is **off by default**; no real AI call has been made, and only training data is used. Cross-document checks and the export package are **planned**.
+> **Sibling project:** [Grant Scout](../grant-scout/README.md) runs on the same n8n platform and collects open Slovenian funding calls.
 > **Domain:** AI-assisted preparation of applications to the Slovenian Enterprise Fund's P2 start-up incentive (the 2026 call is used as a closed, historical reference).
 
 [← Back to portfolio](../../README.md)
@@ -26,7 +27,7 @@
 
 This project turns grant-consulting practice into an orchestrated, task-driven workflow. It starts from a short project brief and confirmed facts. From there it generates information and evidence requests, drafts application sections in editable documents, reviews them against the official scoring rubric and prepares a package that a human checks and submits. The system never submits an application itself.
 
-It runs on a self-hosted n8n runtime that is shared by several independent automation projects. P2 application preparation is the first business project on that platform.
+It runs on a self-hosted n8n runtime that is shared by several independent automation projects. P2 application preparation is the first business project on that platform; [Grant Scout](../grant-scout/README.md) is the second.
 
 | Layer | State |
 |---|---|
@@ -34,7 +35,8 @@ It runs on a self-hosted n8n runtime that is shared by several independent autom
 | Task board and exactly-once dispatcher (Google Sheets, project database) | **Implemented, tested against fakes** (M1) |
 | Brief intake, fact and evidence registers, daily digest | **Implemented, tested against fakes** (M2) |
 | AI section drafting from confirmed facts, under spending caps | **Implemented, tested against fakes, off by default** (M3) |
-| Section review, cross-document checks, approval and export | **Planned** |
+| Section review (fixed rules plus AI critique), issues, approvals bound to the reviewed text, stale detection, gates | **Implemented, tested against fakes** (M4) |
+| Cross-document checks and export package | **Planned** |
 
 ## Business problem and target users
 
@@ -60,8 +62,8 @@ Design principles from the specification, now partly implemented:
 - **Evidence first.** The system does not invent evidence, financial figures, qualifications, partnerships or market validation. Missing facts become explicit tasks, and drafts mark gaps instead of filling them.
 - **Tasks drive automation.** Each task is both a human to-do and a request for a defined automation step. A status change alone never triggers work: an explicit *Action* column states the intent, and the system validates prerequisites and idempotency before acting. *(Implemented, M1.)*
 - **People decide facts.** Facts read from the brief are only *candidates* until a person confirms or rejects them. A later contradiction opens a question task instead of overwriting a confirmed value. *(Implemented, M2.)*
-- **Humans approve.** AI writes *proposals* into separate documents and never marks anything approved. The highest state automation can set is AI_DRAFTED.
-- **Changes invalidate approvals.** A changed fact, requirement or call document marks the dependent drafts and reviews as STALE. *(Specified.)*
+- **Humans approve.** AI writes *proposals* into separate documents and never marks anything approved. The highest state automation can set is AI_DRAFTED. An approval is a person's decision, which automation only records once the exact text has been reviewed. *(Implemented, M3–M4.)*
+- **Changes invalidate approvals.** A changed text or fact marks the dependent approval STALE. *(Implemented, M4.)* The same for changed requirements and call documents is specified.
 - **Numbers come from code.** Budgets and totals are calculated deterministically, never by an LLM.
 - **Reusable beyond P2.** Calls are described by a versioned *call blueprint*, so another programme can replace P2 without rebuilding workflow logic. The 28 training tasks are materialised from such a blueprint.
 
@@ -93,7 +95,7 @@ stateDiagram-v2
     end note
 ```
 
-*Diagram status: specification. The implemented milestones cover the steps up to information gathering and the task mechanics that drafting uses. Any unresolved hard blocker routes to BLOCKED, and changed facts or call documents mark affected sections STALE (not drawn).*
+*Diagram status: specification. The implemented milestones cover the steps up to internal review and the approval of individual sections; final approval, export and the submission states are planned. Any unresolved hard blocker routes to BLOCKED, and changed facts or text mark affected sections STALE (not drawn).*
 
 ## My contribution
 
@@ -107,7 +109,7 @@ stateDiagram-v2
 
 **Verified from the repository:**
 
-- Every commit is under my account: seven commits and four merged pull requests (M0–M3) on 27 November 2026.
+- Every commit is under my account: nine commits and six merged pull requests on 27–28 November 2026 (P2 M0–M4 and the first Grant Scout milestone). CI passed on the M4 pull request.
 - The project manifest names me as owner. The decisions log records my decisions on scope, infrastructure, AI spend limits and manual submission. The project documentation records my later decision to use Google Sheets instead of the originally specified Notion.
 
 **Domain input.** The P2 domain material comes from my own grant-consulting work and earlier P2 applications:
@@ -132,24 +134,44 @@ stateDiagram-v2
 | Publication validator | Repository structure checks, a check of every project manifest against its schema, and a scan of every publishable file against a local denylist of private terms. The validator has its own self-tests. |
 | Smoke workflows | Connector-free workflows: a parent calls a child (allowed by a caller allow-list) and a schedule heartbeat. Used in CI and after deploys. |
 
-### P2 project (M1–M3)
+### P2 project (M1–M4)
 
-The working surface is Google Sheets, chosen over the originally specified Notion. A **control sheet** lists applications. Each application gets its own Drive folder, a **Tasks sheet** (with Facts, Evidence and Help tabs) and a **Brief** Google Doc. The canonical state lives in the project's own PostgreSQL database; the sheets are a view that people edit.
+The working surface is Google Sheets, chosen over the originally specified Notion. A **control sheet** lists applications. Each application gets its own Drive folder, a **Tasks sheet** (with Facts, Evidence, Issues, Gates and Help tabs) and a **Brief** Google Doc. The canonical state lives in the project's own PostgreSQL database; the sheets are a view that people edit.
 
 | Capability | How it works |
 |---|---|
 | Application workspace (wf01) | A title typed into the control sheet becomes an application code (`GP2-0001`), a folder, a Tasks sheet with 28 training tasks from the call blueprint, and a brief document linked in its task. Re-running creates nothing new. |
-| Task actions (wf03, wf05) | A person picks an *Action* on a task: **CHECK** lists unmet prerequisites, **REQUEST_INFO** adds an information task, **GENERATE** drafts a section once its prerequisites are approved, **EXTRACT** reads the brief. Every two minutes the dispatcher finds rows with an Action, handles each request once, writes the result back and clears the Action. |
+| Task actions (wf03, wf05) | A person picks an *Action* on a task: **CHECK** lists unmet prerequisites, **REQUEST_INFO** adds an information task, **GENERATE** drafts a section once its prerequisites are approved, **REVIEW** checks the latest draft, **EXTRACT** reads the brief. Every two minutes the dispatcher finds rows with an Action, handles each request once, writes the result back and clears the Action. |
 | Three separate concerns | *Action* is what a person asks for. *Run state*, *Message* and *Request #* are what automation did, in protected columns. *Status* is the human workflow state. |
 | Brief intake (wf02) | EXTRACT reads the brief document by its headings, **without AI**. Each answered part becomes a candidate fact; an empty or "don't know" answer becomes an information task. An unchanged brief is recognised by its hash and changes nothing. |
 | Fact register | People confirm or reject facts in the Facts tab, and editing a value creates a new version. If a changed brief contradicts a confirmed fact, a question task opens and the confirmed value stays until a person decides. |
 | Evidence register | A row with a link is registered as `EV-0001`, SUBMITTED. Only a named person can set VERIFIED or REJECTED. Automation never opens the files. |
-| Daily digest (wf10) | Every morning the control sheet's Digest tab shows open tasks, facts to confirm and evidence to verify per application. Optionally one Telegram message per day, with codes and counts only. |
+| Daily digest (wf10) | Every morning the control sheet's Digest tab shows, per application, open tasks, facts to confirm, evidence to verify, open issues and gate results. Optionally one Telegram message per day, with codes and counts only. |
 | Section drafting (wf06, M3) | GENERATE on one of six drafting tasks writes one application section from **confirmed facts only**, with Gemini or a mock. Each draft goes into a new Google Doc and records the model and prompt version. Spending caps are checked before every call (see [AI implementation](#ai-implementation-and-orchestration)). |
+| Section review (wf07, M4) | REVIEW reads the latest draft document as text and runs **fixed rule checks without AI**: fact references that are not (or no longer) confirmed, numbers that no confirmed fact contains, unsupported superlatives, leftover mock text, open questions from drafting and excessive length. When AI is on, a critique against the scoring rubric adds issues with a quote and a suggested fix, under the same caps; the same text and facts reuse the earlier critique. |
+| Issues register | One row per finding with severity (BLOCKER, HIGH, MEDIUM, LOW). Repeated reviews do not duplicate findings. A named person sets RESOLVED or WAIVED. An open BLOCKER or HIGH finding sets the task to NEEDS_CHANGES. |
+| Approvals bound to the text | Setting a drafting task to APPROVED is a request. Automation records it only if the draft's facts are still current, that exact text was reviewed and nothing blocking is open; otherwise the task's message says why. The approval stores a hash of the text and the fact versions it used. |
+| Stale detection | Every poll checks the version of each approved document and re-reads the text only if the version changed. A changed text or fact makes the approval and the task STALE. Moving a task off APPROVED withdraws the approval. |
+| Gates | The Gates tab computes G2 (every fact the sections need is confirmed, none awaits a decision, no information task is open) and G3 (every section approved, nothing blocking). G5 fails on any stale approval; otherwise it stays NOT_CHECKED, because the cross-section consistency check is not built yet. Gates that need data the system does not have yet (official call, eligibility review, finance, export) stay NOT_CHECKED, which never counts as a pass. |
 | Error handling (wf99) | Every P2 workflow reports failures to an error workflow, which writes a short line to an operations log table and the control sheet's Ops log tab. |
 | Setup and rollback | A one-time setup workflow (wf90) creates the root folder and control sheet. A documented kill switch, unpublish commands and a removal procedure cover rollback. |
 
-**Tests.** Three SQL rule-test suites cover dispatch, intake and drafting: registration, request numbering, replay of unacknowledged requests, readiness, information tasks, stale claims, isolation between applications, fact versions and conflicts, the sheet sync, the once-a-day digest, drafting only from confirmed facts, the draft cache, cost reservation and settlement, the daily, monthly and per-application caps, and release on failure. An end-to-end test runs the real workflows on a local n8n with Google Sheets, Drive, Docs, Telegram and Gemini replaced by a fake service. Across 21 scenarios (38 checks) it edits the sheets and the brief as a person would between runs. That includes a failed sheet write that must be repaired on the next poll without running the action twice, a call over the daily cap that must not happen, and a draft citing an unknown fact that must be flagged. CI runs both suites on every relevant pull request.
+**Tests.** Four SQL rule-test suites cover dispatch, intake, drafting and review:
+
+- registration, request numbering, replay of unacknowledged requests, readiness, information tasks, stale claims and isolation between applications;
+- fact versions and conflicts, the sheet sync and the once-a-day digest;
+- drafting only from confirmed facts, the draft cache, cost reservation and settlement, the daily, monthly and per-application caps, and release on failure;
+- review findings and their deduplication, issues resolved or waived by name, approvals refused for unreviewed text, open blocking issues or outdated facts, staleness from text and fact changes, withdrawal, the critique cache and the gates.
+
+An end-to-end test runs the real workflows on a local n8n with Google Sheets, Drive, Docs, Telegram and Gemini replaced by a fake service. Across 26 scenarios (45 checks) it edits the sheets, the brief and the drafts as a person would between runs. That includes:
+
+- a failed sheet write that must be repaired on the next poll without running the action twice;
+- a call over the daily cap that must not happen;
+- a draft citing an unknown fact that must be flagged;
+- an approval that must be refused because the draft's facts changed;
+- an edit to an approved document that must make the approval stale.
+
+CI runs both suites on every relevant pull request.
 
 ## Technology stack
 
@@ -161,7 +183,7 @@ The working surface is Google Sheets, chosen over the originally specified Notio
 | Notifications | Telegram Bot API (optional daily digest) |
 | Containers | Docker Compose with a local and CI overlay |
 | Tooling | Python: workflow generator, import/export/publish/smoke CLI, migration runner, sanitiser, publication validator |
-| AI | Google Gemini with a JSON response schema (off by default; a mock otherwise) |
+| AI | Google Gemini with a JSON response schema for drafts and review critiques (off by default; a mock otherwise) |
 | Tests | SQL rule tests; end-to-end test against a fake Google, Telegram and Gemini service |
 | CI | GitHub Actions (offline checks; throwaway n8n with smoke, SQL and end-to-end tests; export-equality check) |
 
@@ -171,8 +193,8 @@ The working surface is Google Sheets, chosen over the originally specified Notio
 flowchart LR
     subgraph google["Google Workspace"]
         ctrl["Control sheet<br/>applications, digest, ops log"]
-        tasks["Tasks sheet per application<br/>Tasks, Facts, Evidence"]
-        brief["Brief document<br/>per application"]
+        tasks["Tasks sheet per application<br/>Tasks, Facts, Evidence,<br/>Issues, Gates"]
+        brief["Brief and draft<br/>documents per application"]
     end
 
     subgraph server["Private server"]
@@ -193,11 +215,11 @@ flowchart LR
     people --> brief
     n8n <--> ctrl
     n8n <--> tasks
-    n8n --> brief
+    n8n <--> brief
     n8n <--> appdb
     n8n --> n8ndb
     n8n -. "optional digest" .-> tg["Telegram"]
-    n8n -. "drafts, only when<br/>AI is switched on" .-> gem["Gemini API"]
+    n8n -. "drafts and critiques,<br/>only when AI is on" .-> gem["Gemini API"]
     repo["Workflow repository"] --> ci
     ci --> review["Owner review<br/>and merge"]
     review -. "owner-approved deploy" .-> n8n
@@ -211,7 +233,7 @@ Boundaries that keep the platform multi-project:
 
 ## Data flows and integrations
 
-Implemented request handling (M1–M3):
+Implemented request handling (M1–M4):
 
 ```mermaid
 sequenceDiagram
@@ -221,18 +243,19 @@ sequenceDiagram
     participant D as wf03 dispatcher
     participant DB as Project database
     participant C as wf05 action core
-    participant X as wf02 intake / wf06 draft
+    participant X as wf02 intake / wf06 draft / wf07 review
 
-    P->>S: Set Action on a task (e.g. EXTRACT, GENERATE)
+    P->>S: Set Action on a task (e.g. EXTRACT, GENERATE, REVIEW)
     loop Every 2 minutes
         D->>S: Read sheet
-        D->>DB: Sync statuses, facts and evidence
+        D->>DB: Sync statuses, facts, evidence and issues
+        D->>DB: Settle approval requests, mark changed approvals STALE, compute gates
         D->>C: Each row with an Action
         C->>DB: Number and claim the request in one transaction
         alt Prerequisites missing
             C-->>D: NEEDS_INFO naming the missing tasks
         else Allowed
-            C->>X: Extract facts from the brief, or write a draft
+            C->>X: Extract facts, write a draft or review it
             X-->>C: Result
             C->>DB: Store result
         end
@@ -250,28 +273,28 @@ Workflow modules and their state:
 | wf00 | Synthetic starter | manual | — | Implemented (synthetic) |
 | wf01 | Application workspace | every 2 minutes | — | **Implemented** (M1–M2) |
 | wf02 | Brief intake, no AI | sub-workflow | A person confirms or rejects each fact | **Implemented** (M2) |
-| wf03 | Task dispatcher and sheet sync | every 2 minutes | — | **Implemented** (M1–M2) |
+| wf03 | Task dispatcher, sheet sync, approvals, stale detection and gates | every 2 minutes | A person sets APPROVED; automation only records it | **Implemented** (M1–M4) |
 | wf04 | Evidence register | — | Named reviewer verifies evidence | **Implemented inside wf03's sync** (owner decision: no separate workflow) |
-| wf05 | Task action core | sub-workflow | — | **Implemented** (M1–M3) |
+| wf05 | Task action core | sub-workflow | — | **Implemented** (M1–M4) |
 | wf06 | Draft section | sub-workflow | Reviewer accepts draft | **Implemented** (M3; AI off by default) |
-| wf07 | Review section | sub-workflow | Reviewer approves revision | Planned |
+| wf07 | Review section | sub-workflow | A named person resolves or waives each issue | **Implemented** (M4; AI critique off by default) |
 | wf08 | Cross-document check | sub-workflow | — | Planned |
-| wf09 | Approval and export | task action | Authorised approver signs off | Planned |
-| wf10 | Daily digest | daily | — | **Implemented** (M2) |
+| wf09 | Export package | task action | Authorised approver signs off | Planned |
+| wf10 | Daily digest | daily | — | **Implemented** (M2; issues and gates M4) |
 | wf90 | One-time setup | manual | — | **Implemented** (M1) |
 | wf99 | Error handling | error trigger | — | **Implemented** (M1) |
 
 | Integration | Purpose | Verification |
 |---|---|---|
 | Google Sheets and Drive | Control sheet, task sheets, registers, digest, folders | End-to-end test against a fake service; first run against real Google pending |
-| Google Docs | Brief document per application | Same |
+| Google Docs | Brief document, drafts, and the document version and text read for reviews and stale checks | Same |
 | Telegram Bot API | Optional daily digest | Same |
-| Google Gemini API | Section drafts (only when AI is switched on) | Same; no real call made yet |
+| Google Gemini API | Section drafts and review critiques (only when AI is switched on) | Same; no real call made yet |
 | PostgreSQL (project database) | Canonical state and rules | SQL rule tests and end-to-end test on a real PostgreSQL |
 
 ## AI implementation and orchestration
 
-**Implemented (M3):** section drafting with Google Gemini, built on the M1–M2 mechanics. AI is **off by default**, and drafts are then mock text through the same path. Tests and CI use a fake Gemini service; no real model call has been made yet. The brief itself is still read by fixed rules, without AI.
+**Implemented (M3–M4):** section drafting and a review critique with Google Gemini, built on the M1–M2 mechanics. AI is **off by default**, and drafts are then mock text through the same path. Tests and CI use a fake Gemini service; no real model call has been made yet. The brief itself is still read by fixed rules, without AI.
 
 - **Confirmed facts only.** A draft request first checks that every fact the section needs is CONFIRMED. If not, it names the missing ones and calls nothing. Unconfirmed, rejected and superseded facts never reach the model.
 - **Spending caps before the call.** The worst-case cost is reserved against daily, monthly and per-application caps; over a cap, nothing is called. Afterwards the reservation becomes the actual cost from the reported tokens, and a failed call that billed nothing releases it. The caps are owner decisions: 3 USD a day, 15 USD a month and 30 calls per application.
@@ -279,8 +302,9 @@ Workflow modules and their state:
 - **Checked before stored.** The answer must have finished normally and be valid structured output. Fact references the model was not given are removed and flagged.
 - **Never overwrite people.** Each draft goes into a new Google Doc with the facts used, open questions, claims to verify, and the model and prompt version. Identical inputs reuse the earlier draft without a second call.
 - **Never automatic.** Automation sets AI_DRAFTED at most, and a failed call is not retried until a person asks again.
+- **Critique on top of rules, not instead of them.** In a review, fixed rules in code run first and always. The AI critique only adds issues, each with a rubric criterion, a quote from the text and a suggested fix; it runs under the same ledger and caps, and the same text and facts reuse the earlier critique. Neither the rules nor the AI can approve: a person resolves or waives each issue and sets the approval.
 
-**Specified, not implemented:** further bounded operations (eligibility review, section review against the rubric, cross-document checks, finance narrative, turning reviewer feedback into actions), each with structured outputs, domain controls from the rubric (for example no inflated innovation claims, quantified environmental effects, specific target markets) and human review gates.
+**Specified, not implemented:** further bounded operations (eligibility review, cross-document checks, finance narrative, turning reviewer feedback into actions), each with structured outputs, domain controls from the rubric (for example no inflated innovation claims, quantified environmental effects, specific target markets) and human review gates.
 
 The prompt library and node configurations are proprietary and not published in this portfolio.
 
@@ -298,7 +322,8 @@ The prompt library and node configurations are proprietary and not published in 
 |---|---|
 | Exactly-once actions | The project database numbers and claims each request in one transaction. A failed sheet write is repaired on the next poll from the stored result, without repeating the action. Rows are rewritten from the database with keys and versions, so repeats never duplicate. |
 | No missed requests | The dispatcher looks for any row with an Action, so nothing depends on catching an edit event. Edits to other columns never trigger anything. |
-| Rules in one place | Prerequisites, allowed actions, information tasks and stale runs are SQL functions with their own tests, not logic spread across nodes. |
+| Rules in one place | Prerequisites, allowed actions, information tasks, stale runs, approvals and gates are SQL functions with their own tests, not logic spread across nodes. |
+| Approvals that cannot drift | An approval is bound to a hash of the reviewed text and the fact versions the draft used. Any later change to either makes it STALE, and an unchecked gate never counts as passed. |
 | Least privilege | Drive access is limited to files n8n created itself; the only other Google permission is Sheets. The project role can use only its own database. Evidence files are never opened. |
 | Kill switch | One project setting stops all side effects; requests wait untouched until it is switched back. |
 | Minimal notifications | The Telegram digest carries application codes and counts only: no titles, facts or documents. |
@@ -314,11 +339,11 @@ Captured from the local n8n instance (same pinned version and configuration as t
 
 ![Workflow list on the local instance](assets/01-workflow-overview.png)
 
-*Workflows on the local instance. Naming follows `[project] wfNN | purpose | vN`. Sub-workflows are published so that only their allow-listed callers can run them. The `[adhoc]` entries are local security checks from M0 hardening and are not part of the repository.*
+*Workflows on the local instance. Naming follows `[project] wfNN | purpose | vN`. Sub-workflows are published so that only their allow-listed callers can run them. The `[grants-scout]` entries belong to the sibling [Grant Scout](../grant-scout/README.md) project. The `[adhoc]` entries are local security checks from M0 hardening and are not part of the repository.*
 
 ![Canvas of the task dispatcher](assets/02-dispatcher-canvas.png)
 
-*Task dispatcher (wf03), every two minutes. Upper path: read each application's sheet and sync statuses, facts and evidence into the project database. Lower path: hand each row with an Action to the action core, write the result back to the sheet and acknowledge it in the database.*
+*Task dispatcher (wf03), every two minutes. Main path: read each application's sheet and sync statuses, facts, evidence and issues into the project database, then compute approval work and gates. Upper branch: write sync changes back to the sheet. Middle branch (M4): for approved sections, check the document version, re-read the text only if it changed, settle approval requests and mark changed approvals STALE. Lower branch: hand each row with an Action to the action core, write the result back to the sheet and acknowledge it in the database.*
 
 ![Dispatcher execution in which the sheet write failed](assets/03-dispatcher-failed-write.png)
 
@@ -328,13 +353,13 @@ Captured from the local n8n instance (same pinned version and configuration as t
 
 *The same failure reached the error workflow (wf99), which records a short description in the operations log table and appends it to the control sheet's Ops log.*
 
-![Action core execution for a brief extraction](assets/05-action-core-execution.png)
+![Action core execution for a review request](assets/05-action-core-execution.png)
 
-*Action core (wf05) handling an EXTRACT request: the request is numbered and claimed in the database, the brief-intake sub-workflow runs, and the result is stored. The lower branch, drafting, was not taken.*
+*Action core (wf05) handling a REVIEW request: the request is numbered and claimed in the database, the review sub-workflow (wf07) runs, and the result is stored. The extraction and drafting branches were not taken.*
 
 ![Stored result of an extraction with a conflicting fact](assets/06-extraction-result.png)
 
-*Result of that extraction (synthetic brief, in Slovenian). Six facts were read and one conflicts with an earlier confirmed value. The conflict is not applied: the Facts row shows the new value as version 2 with the explanation "CONFIRMED replaces it; REJECTED keeps v1", and a new question task `T04-I1` blocks T04 until a person decides.*
+*Result of a brief extraction from an earlier test run (synthetic brief, in Slovenian). Six facts were read and one conflicts with an earlier confirmed value. The conflict is not applied: the Facts row shows the new value as version 2 with the explanation "CONFIRMED replaces it; REJECTED keeps v1", and a new question task `T04-I1` blocks T04 until a person decides.*
 
 ![Brief intake execution](assets/07-brief-intake-execution.png)
 
@@ -346,7 +371,15 @@ Captured from the local n8n instance (same pinned version and configuration as t
 
 ![Output of the daily digest](assets/09-daily-digest-output.png)
 
-*Digest content for the fictional application `GP2-0001`: open tasks, information requests, facts to confirm, evidence to verify and failed requests, plus automation errors. The Telegram text carries codes and counts only. The "AI spend" amount was computed from token counts returned by the fake AI service in the test; no real AI call was made.*
+*Digest content for the fictional application `GP2-0001`: open tasks, information requests, facts to confirm, evidence to verify, failed requests, open issues and gate results, plus automation errors. G2 and G3 fail because this test application still has open information tasks and unapproved sections; G5 is NOT_CHECKED because no approval is stale at this point and the cross-section check is not built yet. The Telegram text carries codes and counts only. The "AI spend" amount was computed from token counts returned by the fake AI service in the test; no real AI call was made.*
+
+![Section review execution](assets/12-review-section-execution.png)
+
+*Section review (wf07, M4): load settings, read the latest draft document as text, plan the review in the database, run the fixed rule checks, then (because AI was on in this test) build the critique request, call the fake Gemini service and read its answer. If the document cannot be read or AI is off, the run goes straight to the result.*
+
+![Stored result of a section review](assets/13-review-result.png)
+
+*Result of that review (fictional draft, in Slovenian). The rule check `R-GAP` found an open question left from drafting ("How many customer conversations were held?"); the AI critique, against rubric criterion C03, asked for a comparison with at least three alternatives. Both are MEDIUM, so the task is not blocked. The result carries the hash of the reviewed text, which a later approval must match. The draft text, the critique and the token counts all come from the fake AI service.*
 
 ![Successful execution of the parent-calls-child smoke workflow](assets/10-smoke-parent-child-execution.png)
 
@@ -365,8 +398,9 @@ Captured from the local n8n instance (same pinned version and configuration as t
 | M1 | Google Sheets task board, project database, exactly-once dispatcher, error handler, end-to-end test against fakes | Done (27 Nov 2026) |
 | M2 | Brief intake without AI, fact and evidence registers, daily digest | Done (27 Nov 2026) |
 | M3 | AI section drafting from confirmed facts, under spending caps (off by default) | Done (27 Nov 2026) |
+| M4 | Section review (rules and AI critique), issues, approvals bound to the reviewed text, stale detection, gates | Done (28 Nov 2026) |
 | First real run | Workflows against real Google and Telegram, then AI switched on, on the owner's account | Pending (owner) |
-| Review, cross-checks, approval, export | wf07–wf09 | Planned |
+| Cross-checks, export | wf08–wf09; the remaining gates | Planned |
 
 **Open decisions:**
 
@@ -376,10 +410,10 @@ Captured from the local n8n instance (same pinned version and configuration as t
 
 ## Planned improvements
 
-- First run against the real services on the owner's account, then the first real drafts under the spending caps.
-- Section review against the rubric (wf07) and cross-document checks of budget, timeline and character limits (wf08), with deterministic checks in code.
-- Approval with reviewer identity, time and revision hash, and STALE propagation when facts change.
-- Approval and export package with a manual-submission checklist (wf09).
+- First run against the real services on the owner's account, then the first real drafts and reviews under the spending caps.
+- Cross-document checks of budget, timeline and character limits (wf08), with deterministic checks in code.
+- The remaining gates (official call, eligibility review, finance data, export), which are NOT_CHECKED today.
+- Export package with a manual-submission checklist (wf09).
 - Reuse of the call-blueprint abstraction for other funding programmes.
 
 [← Back to portfolio](../../README.md)
