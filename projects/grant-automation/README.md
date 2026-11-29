@@ -1,7 +1,7 @@
 # P2 Grant Application Automation (n8n)
 
 > **Status:** in progress. Milestones M0–M4 are implemented and merged (27–28 November 2026): the platform, a Google Sheets task board with an exactly-once dispatcher, brief intake, fact and evidence registers, a daily digest, AI section drafting under spending caps, and section review with approvals bound to the reviewed text. They are tested end to end against fake Google, Telegram and Gemini services and have **not yet run against the real services**. AI is **off by default**; no real AI call has been made, and only training data is used. Cross-document checks and the export package are **planned**.
-> **Sibling project:** [Grant Scout](../grant-scout/README.md) runs on the same n8n platform and collects open Slovenian funding calls.
+> **Sibling project:** [Grant Scout](../grant-scout/README.md) runs on the same n8n platform, collects open Slovenian funding calls and converts them into one call format with AI.
 > **Domain:** AI-assisted preparation of applications to the Slovenian Enterprise Fund's P2 start-up incentive (the 2026 call is used as a closed, historical reference).
 
 [← Back to portfolio](../../README.md)
@@ -109,7 +109,7 @@ stateDiagram-v2
 
 **Verified from the repository:**
 
-- Every commit is under my account: nine commits and six merged pull requests on 27–28 November 2026 (P2 M0–M4 and the first Grant Scout milestone). CI passed on the M4 pull request.
+- Every commit is under my account: ten commits and seven merged pull requests on 27–29 November 2026 (P2 M0–M4 and Grant Scout M1–M2). CI passed on the M4 pull request.
 - The project manifest names me as owner. The decisions log records my decisions on scope, infrastructure, AI spend limits and manual submission. The project documentation records my later decision to use Google Sheets instead of the originally specified Notion.
 
 **Domain input.** The P2 domain material comes from my own grant-consulting work and earlier P2 applications:
