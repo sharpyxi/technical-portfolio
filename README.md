@@ -2,7 +2,7 @@
 
 **Software Development · AI & Automation · Systems Integration · Business Consulting**
 
-I am a software developer and founder of [ApusCode](https://apuscode.com/). I build:
+I build:
 
 - web applications;
 - AI-powered solutions;
@@ -182,7 +182,7 @@ I pay particular attention to maintainability, data quality, security, operation
 
 This repository contains technical documentation and selected demonstration materials. The underlying source repositories are private.
 
-- **Screenshots** were captured from running development environments with demonstration or sanitised data. None of them is generated or reconstructed.
+- **Screenshots** were captured from running development environments with demonstration or sanitised data. 
 - **Architecture diagrams** show the implemented systems. Planned functionality is marked separately.
 
 Live demonstrations, technical walkthroughs and access to selected parts of the implementation can be arranged on request.
